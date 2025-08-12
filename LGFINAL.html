@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loup-Garou : Assistant MJ</title>
+    <style>
+        :root {
+            --primary-bg: #000000; --secondary-bg: #121212; --tertiary-bg: #282828;
+            --text-light: #EAEAEB; --text-main: #FFFFFF; --accent-color: #0A84FF;
+            --accent-hover: #3599FF; --accent-red: #FF453A; --lover-pink: #FF375F;
+        }
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: var(--primary-bg); color: var(--text-light); margin: 0; padding: 10px 0; text-align: center; }
+        .container { background-color: var(--secondary-bg); padding: 25px; border-radius: 16px; width: 95%; max-width: 500px; margin: 20px auto; border: 1px solid var(--tertiary-bg); }
+        .hidden { display: none !important; }
+        h1, h2, h3 { color: var(--text-main); margin-top: 0; }
+        h1 { font-size: 2rem; margin-bottom: 0.5rem; }
+        h2 { font-size: 1.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--tertiary-bg); padding-bottom: 0.5rem; }
+        h3.category-title { font-size: 1.2rem; text-align: left; margin-top: 1.5rem; color: var(--accent-color); border-bottom: none; }
+        button { background-color: var(--accent-color); color: var(--text-main); border: none; border-radius: 10px; padding: 14px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: background-color 0.2s, transform 0.1s; width: 100%; margin-top: 10px; }
+        button:hover:not(:disabled) { background-color: var(--accent-hover); }
+        button:active:not(:disabled) { transform: scale(0.98); }
+        .player-control-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; font-size: 1rem; padding: 6px; margin: 0 3px; border-radius: 50%; background-color: var(--tertiary-bg); color: var(--text-light); }
+        .btn-red { background-color: var(--accent-red); }
+        input[type="number"], input[type="text"] { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--tertiary-bg); background-color: var(--primary-bg); color: var(--text-light); font-size: 1rem; margin-bottom: 10px; }
+        .section { border-top: 1px solid var(--tertiary-bg); margin-top: 20px; padding-top: 20px; }
+        .player-entry { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; background-color: var(--tertiary-bg); padding: 10px 15px; border-radius: 8px; }
+        .dead { opacity: 0.5; text-decoration: line-through; }
+        .lover-border { border-left: 4px solid var(--lover-pink); }
+        .gm-view { display: flex; gap: 20px; flex-direction: column; }
+        .gm-main-panel { flex-grow: 1; }
+        .gm-status-sidebar { width: 100%; background-color: var(--primary-bg); padding: 15px; border-radius: 10px; border: 1px solid var(--tertiary-bg); }
+        .status-player { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; font-size: 0.9em; }
+        .status-player .player-info { text-align: left; margin-right: 10px; }
+        .status-player .player-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; flex-shrink: 0; }
+        .status-icons { margin-left: 5px; font-size: 1.1em; }
+        .role-config-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .role-config-item label { flex-grow: 1; text-align: left; margin: 0 10px 0 0;}
+        .custom-role-form { background-color: var(--secondary-bg); border: 1px solid var(--tertiary-bg); padding: 15px; border-radius: 8px; margin-top: 15px; }
+        .action-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center; z-index: 100; }
+        .modal-content { background: var(--secondary-bg); padding: 30px; border-radius: 15px; width: 90%; max-width: 400px; }
+        .role-tabs { display: flex; border-bottom: 1px solid var(--tertiary-bg); margin-bottom: 20px; }
+        .role-tab { flex: 1; background: none; margin-top: 0; border-radius: 8px 8px 0 0; border-bottom: 2px solid transparent; font-weight: 500; color: var(--text-light); opacity: 0.6; }
+        .role-tab.active { opacity: 1; border-bottom: 2px solid var(--accent-color); font-weight: 600; }
+        .role-panel { padding-top: 10px; }
+        @media (min-width: 768px) {
+            .gm-view { flex-direction: row; }
+            .gm-status-sidebar { width: 300px; flex-shrink: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container" id="setup-container">
+    <h1>Loup-Garou</h1>
+    <p style="opacity: 0.7;">Assistant Maître du Jeu</p>
+    <button id="start-new-game-btn">Nouvelle Partie</button>
+</div>
+
+<div class="container hidden" id="game-setup-panel">
+    <div class="section"><h2>1. Les Joueurs</h2><div class="input-group"><label for="playerCount" style="text-align: left;">Nombre de joueurs ?</label><input type="number" id="playerCount" min="3" value="12" onchange="generatePlayerInputs()"></div><div id="playerSetup"></div></div>
+    <div class="section"><h2>2. Les Rôles</h2><div id="role-config"></div><p id="setup-message"></p></div>
+    <div class="section"><button onclick="startDistribution()">Distribuer les Rôles</button></div>
+</div>
+
+<div class="container hidden" id="distribution-container"></div>
+
+<div class="container hidden" id="gm-container">
+    <h2 id="game-day-title"></h2>
+    <div class="gm-view">
+        <div class="gm-main-panel"></div>
+        <div class="gm-status-sidebar"></div>
+    </div>
+</div>
+
+<div class="container hidden" id="end-game-container"></div>
+
+<div id="action-modal" class="action-modal hidden">
+    <div class="modal-content"><h3 id="modal-title"></h3><div id="modal-body"></div><button onclick="closeModal()">Annuler</button></div>
+</div>
+
+<script>
+// ========================================================================= //
+// =================== CONFIGURATION & ETAT GLOBAL ========================= //
+// ========================================================================= //
+const ROLES = {
+    Simple_Villageois: { name: "Simple Villageois", team: "Villageois" }, Voyante: { name: "Voyante", team: "Villageois" },
+    Sorciere: { name: "Sorcière", team: "Villageois" }, Chasseur: { name: "Chasseur", team: "Villageois" }, Ancien: { name: "L'Ancien", team: "Villageois" }, 
+    Corbeau: { name: "Corbeau", team: "Villageois" }, Cupidon: { name: "Cupidon", team: "Villageois" }, 
+    Protecteur: { name: "Protecteur", team: "Villageois" }, Deux_Soeurs: { name: "Deux Sœurs", team: "Villageois" },
+    Loup_Garou: { name: "Loup-Garou", team: "Loups" }, Infect_Pere_des_Loups: { name: "Infect Père des Loups", team: "Loups" },
+    Loup_Garou_Noir: { name: "Loup-Garou Noir", team: "Loups" },
+    Loup_Garou_Blanc: { name: "Loup-Garou Blanc", team: "Solo" }, Joueur_de_Flute: { name: "Joueur de Flûte", team: "Solo" },
+    Fou: { name: "Le Fou", team: "Solo" },
+    Enfant_Sauvage: { name: "Enfant Sauvage", team: "Neutral" },
+};
+const PHONETIC_ARABIC_ROLES = {
+    "Simple Villageois": "سامبل فيلاجوا", "Loup-Garou": "لو-گارو", "Loup-Garou Blanc": "لو-گارو بلون",
+    "Infect Père des Loups": "آنفكت پار د-لو", "Loup-Garou Noir": "لو-گارو نوار", "Voyante": "فوايونت",
+    "Sorcière": "سورسيار", "Chasseur": "شاسور", "L'Ancien": "لانسيان", "Corbeau": "كوربو",
+    "Cupidon": "كوپيدون", "Joueur de Flûte": "جوور د-فلوت", "Protecteur": "پروتكتور",
+    "Enfant Sauvage": "آنفون سوفاج", "Deux Sœurs": "دو-سور", "Le Fou": "ل-فو",
+};
+const TURN_ORDER = ["Protecteur", "Cupidon", "Deux_Soeurs", "Enfant_Sauvage", "Voyante", "Loup_Garou", "Infect_Pere_des_Loups", "Loup_Garou_Noir", "Loup_Garou_Blanc", "Sorciere", "Joueur_de_Flute", "Corbeau"];
+const DEFAULT_COMPO = { playerCount: 12, roles: { Simple_Villageois: 2, Chasseur: 1, Fou: 1, Voyante: 1, Sorciere: 1, Protecteur: 1, Corbeau: 1, Infect_Pere_des_Loups: 1, Loup_Garou_Noir: 1, Loup_Garou_Blanc: 1, Joueur_de_Flute: 1 }};
+
+let players = [];
+let gameState = {};
+let gameTimerInterval = null;
+const $ = (selector) => document.querySelector(selector);
+
+// ========================================================================= //
+// =================== DEMARRAGE DE L'APPLICATION ========================== //
+// ========================================================================= //
+document.addEventListener('DOMContentLoaded', () => {
+    $('#start-new-game-btn').addEventListener('click', () => {
+        $('#game-setup-panel').classList.remove('hidden');
+        $('#setup-container').classList.add('hidden');
+    });
+    generatePlayerInputs(true);
+    renderRoleConfig();
+    setDefaultComposition();
+});
+
+// ========================================================================= //
+// =================== SETUP & DISTRIBUTION ================================ //
+// ========================================================================= //
+function generatePlayerInputs(initialLoad = false) {
+    const savedNames = JSON.parse(localStorage.getItem('playerNames')) || {};
+    const count = parseInt($('#playerCount').value);
+    const container = $('#playerSetup');
+    const existingInputs = container.querySelectorAll('input[type="text"]');
+    existingInputs.forEach((input, index) => { savedNames[index + 1] = input.value; });
+    container.innerHTML = '';
+    for (let i = 1; i <= count; i++) { container.innerHTML += `<input type="text" id="name-${i}" placeholder="Joueur ${i}" value="${savedNames[i] || ''}">`; }
+}
+function renderRoleConfig() {
+    const container = $('#role-config');
+    container.innerHTML = '';
+
+    const categories = { Villageois: [], Loups: [], Solo: [], Neutral: [] };
+    Object.entries(ROLES).forEach(([key, role]) => {
+        const team = role.team || 'Neutral';
+        if (categories[team]) {
+            categories[team].push({ key, ...role });
+        }
+    });
+
+    const tabsHtml = `<div class="role-tabs">
+        <button class="role-tab active" data-team="Villageois" onclick="switchRoleTab('Villageois')">Village</button>
+        <button class="role-tab" data-team="Loups" onclick="switchRoleTab('Loups')">Loups</button>
+        <button class="role-tab" data-team="Solo" onclick="switchRoleTab('Solo')">Solo</button>
+        <button class="role-tab" data-team="Neutral" onclick="switchRoleTab('Neutral')">Neutre</button>
+    </div>`;
+    container.innerHTML = tabsHtml;
+
+    const panelsContainer = document.createElement('div');
+    for (const [team, roles] of Object.entries(categories)) {
+        const panel = document.createElement('div');
+        panel.id = `panel-${team}`;
+        panel.className = `role-panel ${team !== 'Villageois' ? 'hidden' : ''}`;
+        
+        roles.forEach(({ key, name }) => {
+            let input = (key === 'Simple_Villageois' || key === 'Loup_Garou') ? `<input type="number" id="role-${key}" value="0" min="0" onchange="updateSetupMessage()">` : `<input type="checkbox" id="role-${key}" onchange="updateSetupMessage()">`;
+            if (key === 'Deux_Soeurs') input = `<input type="checkbox" id="role-${key}" onchange="updateSetupMessage()">`;
+            panel.innerHTML += `<div class="role-config-item"><label for="role-${key}">${name}</label>${input}</div>`;
+        });
+        
+        const form = document.createElement('div');
+        form.className = 'custom-role-form';
+        form.innerHTML = `
+            <input type="text" id="customRoleName-${team}" placeholder="Nom du rôle personnalisé...">
+            <input type="text" id="customRolePhonetic-${team}" placeholder="Nom phonétique arabe...">
+            <button onclick="addCustomRole('${team}')" style="width: auto; padding: 8px 12px; font-size: 0.9em; margin-top: 5px;">Ajouter à ce camp</button>
+        `;
+        panel.appendChild(form);
+        panelsContainer.appendChild(panel);
+    }
+    container.appendChild(panelsContainer);
+    updateSetupMessage();
+}
+function switchRoleTab(team) {
+    document.querySelectorAll('.role-tab').forEach(tab => tab.classList.remove('active'));
+    document.querySelector(`.role-tab[data-team="${team}"]`).classList.add('active');
+    document.querySelectorAll('.role-panel').forEach(panel => panel.classList.add('hidden'));
+    document.querySelector(`#panel-${team}`).classList.remove('hidden');
+}
+function addCustomRole(team) {
+    const nameInput = $(`#customRoleName-${team}`);
+    const phoneticInput = $(`#customRolePhonetic-${team}`);
+    const newRoleName = nameInput.value.trim();
+    const newPhoneticName = phoneticInput.value.trim();
+
+    if (newRoleName && !Object.values(ROLES).some(r => r.name === newRoleName)) {
+        const newRoleKey = newRoleName.replace(/\s+/g, '_');
+        ROLES[newRoleKey] = { name: newRoleName, team: team };
+        if (newPhoneticName) {
+            PHONETIC_ARABIC_ROLES[newRoleName] = newPhoneticName;
+        }
+        renderRoleConfig();
+        $(`#role-${newRoleKey}`).checked = true;
+        updateSetupMessage();
+    }
+    nameInput.value = '';
+    phoneticInput.value = '';
+}
+function setDefaultComposition() {
+    $('#playerCount').value = DEFAULT_COMPO.playerCount;
+    generatePlayerInputs();
+    document.querySelectorAll('#role-config input').forEach(i => { i.type === 'checkbox' ? i.checked = false : i.value = 0; });
+    for (const [key, count] of Object.entries(DEFAULT_COMPO.roles)) {
+        const input = $(`#role-${key}`);
+        if(input) {
+            if (input.type === 'number') { input.value = count; }
+            else { if(key === 'Deux_Soeurs' && count === 2) input.checked = true; else if (count === 1) input.checked = true; }
+        }
+    }
+    updateSetupMessage();
+}
+function updateSetupMessage() {
+    let count = 0;
+    document.querySelectorAll('#role-config input').forEach(i => {
+        if (i.id === 'role-Deux_Soeurs' && i.checked) { count += 2; }
+        else if (i.type === 'checkbox' && i.checked) { count++; }
+        else if (i.type === 'number') { count += parseInt(i.value) || 0; }
+    });
+    const pCount = parseInt($('#playerCount').value) || 0;
+    $('#setup-message').textContent = `Rôles : ${count} / ${pCount} Joueurs`;
+    $('#setup-message').style.color = count !== pCount ? 'var(--accent-red)' : 'var(--accent-green)';
+}
+function startDistribution() {
+    let roles = [];
+    document.querySelectorAll('#role-config input').forEach(i => {
+        const key = i.id.replace('role-', '');
+        const role = ROLES[key];
+        if(!role) return;
+        
+        if (key === 'Deux_Soeurs' && i.checked) { roles.push(role.name, role.name); }
+        else if (i.type === 'checkbox' && i.checked) { roles.push(role.name); }
+        else if (i.type === 'number') { for (let j = 0; j < (parseInt(i.value) || 0); j++) roles.push(role.name); }
+    });
+    const pCount = parseInt($('#playerCount').value);
+    if (roles.length !== pCount) { alert(`Erreur : Le nombre de rôles (${roles.length}) doit correspondre aux joueurs (${pCount}).`); return; }
+    
+    players = [];
+    const savedNames = {};
+    for (let i = 1; i <= pCount; i++) {
+        const name = $(`#name-${i}`).value.trim();
+        if (!name) { alert(`Erreur : Nom du Joueur ${i} manquant.`); return; }
+        players.push({ id: i, name, role: null, isAlive: true });
+        savedNames[i] = name;
+    }
+    localStorage.setItem('playerNames', JSON.stringify(savedNames));
+    for (let i = roles.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [roles[i], roles[j]] = [roles[j], roles[i]]; }
+    players.forEach((p, i) => p.role = roles[i]);
+
+    players.sort(() => Math.random() - 0.5); // Randomize distribution order
+
+    $('#game-setup-panel').classList.add('hidden');
+    $('#distribution-container').classList.remove('hidden');
+    let i = 0;
+    function display() {
+        if (i >= players.length) {
+            $('#distribution-container').innerHTML = '<h1>Distribution terminée !</h1><button onclick="initGameMaster()">Commencer la Partie</button>';
+            return;
+        }
+        const p = players[i];
+        $('#distribution-container').innerHTML = `<h2>Au tour de ${p.name}</h2><p>Passe le téléphone et découvre ton rôle secrètement.</p><button id="actionButton">Voir mon rôle</button>`;
+        $('#actionButton').onclick = () => {
+            const phoneticName = PHONETIC_ARABIC_ROLES[p.role] || '';
+            $('#distribution-container').innerHTML = `<h2>${p.name}, ton rôle est :</h2>
+                <h1>${p.role}</h1>
+                <h2 style="direction: rtl; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">${phoneticName}</h2>
+                <button id="hideButton">Cacher</button>`;
+            $('#hideButton').onclick = () => { i++; display(); };
+        };
+    }
+    display();
+}
+
+// ========================================================================= //
+// =================== MOTEUR DE L'ASSISTANT =============================== //
+// ========================================================================= //
+const getRoleDetails = (player) => {
+    if (!player || !player.role) return {};
+    const roleKey = Object.keys(ROLES).find(key => ROLES[key].name === player.role);
+    return ROLES[roleKey] || {};
+};
+
+function initGameMaster() {
+    gameState = {
+        players: JSON.parse(JSON.stringify(players.sort((a,b) => a.id - b.id))),
+        day: 1, phase: 'night', mayorId: null,
+        ancientAttacked: false, lovers: [], charmed: [], crowTarget: null, mutedId: null,
+        protectedId: null, lastProtectedId: null,
+        startTime: new Date()
+    };
+    $('#distribution-container').classList.add('hidden');
+    $('#gm-container').classList.remove('hidden');
+    gameTimerInterval = setInterval(updateTimer, 1000);
+    renderGMScreen();
+}
+function updateTimer() {
+    const elapsed = new Date() - gameState.startTime;
+    const minutes = String(Math.floor(elapsed / 60000)).padStart(2, '0');
+    const seconds = String(Math.floor((elapsed % 60000) / 1000)).padStart(2, '0');
+    const timerDisplay = document.querySelector('.timer');
+    if (timerDisplay) timerDisplay.textContent = `${minutes}:${seconds}`;
+}
+function renderGMScreen() {
+    const phaseTexts = { night: 'Nuit', day_results: 'Annonce des Morts', vote_results: 'Vote du Village' };
+    $('#game-day-title').innerHTML = `Jour ${gameState.day} - ${phaseTexts[gameState.phase]} <span class="timer" style="float: right; font-size: 0.8em;">00:00</span>`;
+    updateTimer();
+    renderMainPanel();
+    renderStatusSidebar();
+}
+function renderMainPanel() {
+    const panel = $('.gm-main-panel');
+    panel.innerHTML = '';
+    const living = gameState.players.filter(p => p.isAlive);
+    switch(gameState.phase) {
+        case 'night':
+            panel.innerHTML = `<h3>Ordre d'appel de Nuit</h3>`;
+            TURN_ORDER.forEach(roleKey => {
+                const roleName = ROLES[roleKey]?.name;
+                if (!gameState.players.some(p => p.role === roleName && p.isAlive)) return;
+                if ((roleKey === 'Cupidon' || roleKey === 'Enfant_Sauvage') && gameState.day > 1) return;
+                if (roleKey === 'Loup_Garou_Blanc' && gameState.day % 2 !== 0) return;
+                panel.innerHTML += `<div class="player-entry"><span>${roleName}</span></div>`;
+            });
+            const toDayBtn = document.createElement('button');
+            toDayBtn.textContent = '☀️ Passer au Jour';
+            toDayBtn.onclick = () => { gameState.phase = 'day_results'; renderGMScreen(); };
+            panel.appendChild(toDayBtn);
+            break;
+        case 'day_results':
+        case 'vote_results':
+            const isVote = gameState.phase === 'vote_results';
+            panel.innerHTML = `<h3>Qui a été éliminé ${isVote ? 'par le vote' : 'cette nuit'} ?</h3>`;
+            living.forEach(p => {
+                const item = document.createElement('div'); item.className = 'player-entry';
+                const isProtected = p.id === gameState.protectedId;
+                item.innerHTML = `<span>${p.name} ${isVote ? '' : (isProtected ? '🛡️' : '')}</span>`;
+                const elimBtn = document.createElement('button');
+                elimBtn.className = 'btn-red'; elimBtn.style.width = 'auto';
+                elimBtn.textContent = isVote ? '🗳️ Éliminé par le vote' : '💀 Éliminé cette nuit';
+                elimBtn.onclick = () => eliminatePlayer(p.id, isVote);
+                item.appendChild(elimBtn);
+                panel.appendChild(item);
+            });
+            const nextPhaseBtn = document.createElement('button');
+            nextPhaseBtn.textContent = isVote ? '🌙 Passer à la Nuit Suivante' : '⚖️ Passer au Vote';
+            nextPhaseBtn.onclick = () => {
+                if (isVote) { 
+                    gameState.day++; gameState.phase = 'night'; 
+                    gameState.crowTarget = null; gameState.mutedId = null;
+                    gameState.lastProtectedId = gameState.protectedId;
+                    gameState.protectedId = null; 
+                } 
+                else { gameState.phase = 'vote_results'; }
+                renderGMScreen();
+            };
+            panel.appendChild(nextPhaseBtn);
+            break;
+    }
+}
+function renderStatusSidebar() {
+    const sidebar = $('.gm-status-sidebar');
+    sidebar.innerHTML = `<h3>État & Actions</h3>`;
+    gameState.players.forEach(p => {
+        let icons = '';
+        if (p.id === gameState.mayorId) icons += '👑';
+        if (gameState.lovers.includes(p.id)) icons += '❤️';
+        if (gameState.charmed.includes(p.id)) icons += '🎵';
+        if (p.id === gameState.crowTarget) icons += '🪶';
+        if (p.id === gameState.mutedId) icons += '🤫';
+        if (p.id === gameState.protectedId) icons += '🛡️';
+
+        const item = document.createElement('div');
+        item.className = `status-player ${!p.isAlive ? 'dead' : ''} ${gameState.lovers.includes(p.id) ? 'lover-border' : ''}`;
+        
+        const info = document.createElement('div');
+        info.className = 'player-info';
+        info.innerHTML = `<span>${p.name} <span class="status-icons">${icons}</span></span><small style="display: block; opacity: 0.7;">${p.role}</small>`;
+        item.appendChild(info);
+
+        const controls = document.createElement('div');
+        controls.className = 'player-controls';
+        if (p.isAlive) {
+            const protectBtn = document.createElement('button'); protectBtn.textContent = '🛡️'; protectBtn.className = 'player-control-btn';
+            protectBtn.onclick = () => { setStatus(p.id, 'protectedId'); };
+            const loverBtn = document.createElement('button'); loverBtn.textContent = '❤️'; loverBtn.className = 'player-control-btn';
+            loverBtn.onclick = () => {
+                let tempLovers = [...gameState.lovers];
+                const index = tempLovers.indexOf(p.id);
+                if (index > -1) { tempLovers.splice(index, 1); } else { tempLovers.push(p.id); }
+                if (tempLovers.length <= 2) { gameState.lovers = tempLovers; renderStatusSidebar(); }
+            };
+            const charmBtn = document.createElement('button'); charmBtn.textContent = '🎵'; charmBtn.className = 'player-control-btn';
+            charmBtn.onclick = () => { setStatus(p.id, 'charmed'); };
+            const crowBtn = document.createElement('button'); crowBtn.textContent = '🪶'; crowBtn.className = 'player-control-btn';
+            crowBtn.onclick = () => { setStatus(p.id, 'crowTarget'); };
+            const muteBtn = document.createElement('button'); muteBtn.textContent = '🤫'; muteBtn.className = 'player-control-btn';
+            muteBtn.onclick = () => { setStatus(p.id, 'mutedId'); };
+            const mayorBtn = document.createElement('button'); mayorBtn.textContent = '👑'; mayorBtn.className = 'player-control-btn btn-yellow';
+            if (!gameState.mayorId || !gameState.players.find(m => m.id === gameState.mayorId)?.isAlive) {
+                 mayorBtn.onclick = () => { gameState.mayorId = p.id; renderGMScreen(); };
+            } else { mayorBtn.disabled = true; }
+            controls.append(protectBtn, loverBtn, charmBtn, crowBtn, muteBtn, mayorBtn);
+        }
+        item.appendChild(controls);
+        sidebar.appendChild(item);
+    });
+    const endBtn = document.createElement('button'); endBtn.textContent = "Terminer la Partie"; endBtn.className = "btn-red";
+    endBtn.onclick = () => { endGame(); };
+    sidebar.appendChild(endBtn);
+}
+function eliminatePlayer(playerId, isVote) {
+    const player = gameState.players.find(p => p.id === playerId);
+    if (!player) return;
+    if (isVote === false && player.id === gameState.protectedId) {
+        alert(`${player.name} est protégé(e) et ne peut pas mourir cette nuit !`);
+        return;
+    }
+    if (isVote === false && player.role === "L'Ancien" && !gameState.ancientAttacked) {
+        alert("L'Ancien a été attaqué ! Il survit à cette première attaque mais perd son pouvoir.");
+        gameState.ancientAttacked = true;
+        player.role = "Simple Villageois (Ancien)";
+        renderGMScreen();
+        return;
+    }
+    if (confirm(`Voulez-vous vraiment éliminer ${player.name} ?`)) {
+        player.isAlive = false;
+        if (isVote && player.role === 'Le Fou') { showEndScreen('Le Fou'); return; }
+        if (isVote && player.role === "L'Ancien") { alert("Le village a tué son Ancien ! Tous les pouvoirs des villageois sont perdus !"); }
+        if (gameState.lovers.includes(player.id)) {
+            const otherLoverId = gameState.lovers.find(id => id !== player.id);
+            const otherLover = gameState.players.find(p => p.id === otherLoverId);
+            if (otherLover?.isAlive) { alert(`${otherLover.name} meurt de chagrin !`); eliminatePlayer(otherLover.id, 'chagrin'); }
+        }
+        if (player.id === gameState.mayorId) { gameState.mayorId = null; }
+        renderGMScreen();
+    }
+}
+function setStatus(playerId, statusType) {
+    if (statusType === 'charmed') {
+        const index = gameState.charmed.indexOf(playerId);
+        if (index > -1) gameState.charmed.splice(index, 1); else gameState.charmed.push(playerId);
+    } else if (statusType === 'protectedId') {
+        if (playerId === gameState.lastProtectedId) {
+            alert("Le Protecteur ne peut pas protéger la même personne deux nuits de suite !");
+            return;
+        }
+        gameState.protectedId = (gameState.protectedId === playerId) ? null : playerId;
+    } else {
+        gameState[statusType] = (gameState[statusType] === playerId) ? null : playerId;
+    }
+    renderStatusSidebar();
+}
+function endGame() {
+    clearInterval(gameTimerInterval);
+    const modal = $('#action-modal'), title = $('#modal-title'), body = $('#modal-body');
+    title.textContent = "Quel camp a gagné la partie ?";
+    body.innerHTML = '';
+    
+    const villageBtn = document.createElement('button'); villageBtn.textContent = "Villageois";
+    villageBtn.onclick = () => { showEndScreen("Villageois"); };
+    
+    const wolvesBtn = document.createElement('button'); wolvesBtn.textContent = "Loups-Garous";
+    wolvesBtn.onclick = () => { showEndScreen("Loups"); };
+
+    const coupleBtn = document.createElement('button'); coupleBtn.textContent = "Les Amoureux";
+    coupleBtn.onclick = () => { showEndScreen("Les Amoureux"); };
+
+    const soloBtn = document.createElement('button'); soloBtn.textContent = "Solo";
+    soloBtn.onclick = () => { showSoloWinnerModal(); };
+
+    body.append(villageBtn, wolvesBtn, coupleBtn, soloBtn);
+    modal.classList.remove('hidden');
+}
+function showSoloWinnerModal() {
+    const title = $('#modal-title'), body = $('#modal-body');
+    const allSoloRoles = Object.values(ROLES).filter(r => r.team === 'Solo').map(r => r.name);
+    
+    title.textContent = "Quel rôle Solo a gagné ?";
+    body.innerHTML = '';
+    
+    allSoloRoles.forEach(roleName => {
+        const btn = document.createElement('button');
+        btn.textContent = roleName;
+        btn.onclick = () => { showEndScreen(roleName); };
+        body.appendChild(btn);
+    });
+}
+function showEndScreen(winnerIdentifier) {
+    const endContainer = $('#end-game-container');
+    $('#gm-container').classList.add('hidden');
+    $('#action-modal').classList.add('hidden');
+    endContainer.classList.remove('hidden');
+
+    const duration = Math.round((new Date() - gameState.startTime) / 60000);
+    
+    let winningPlayers = [];
+    let finalWinnerName = winnerIdentifier;
+    
+    if (winnerIdentifier === "Les Amoureux") {
+        winningPlayers = gameState.players.filter(p => gameState.lovers.includes(p.id));
+    } else {
+        const roleDetails = Object.values(ROLES).find(r => r.name === winnerIdentifier);
+        if (roleDetails && roleDetails.team === 'Solo') {
+            winningPlayers = gameState.players.filter(p => p.role === winnerIdentifier);
+        } else {
+            if (winnerIdentifier === "Loups") finalWinnerName = "Les Loups-Garous";
+            if (winnerIdentifier === "Villageois") finalWinnerName = "Les Villageois";
+
+            winningPlayers = gameState.players.filter(p => {
+                const pDetails = getRoleDetails(p);
+                if (p.isTransformed) return winnerIdentifier === "Loups";
+                return pDetails.team === winnerIdentifier;
+            });
+        }
+    }
+
+    const winnersString = winningPlayers.map(p => `${p.name} (${p.role})`).join(', ');
+
+    endContainer.innerHTML = `
+        <h2>Félicitations, ${finalWinnerName} !</h2>
+        <div class="section">
+            <p>La partie a duré <strong>${gameState.day} jours</strong>.</p>
+            <p>Durée totale : <strong>~${duration} minutes</strong>.</p>
+        </div>
+        <div class="section">
+            <h3>Gagnants :</h3>
+            <p>${winnersString.length > 0 ? winnersString : 'Aucun'}</p>
+        </div>
+        <button onclick="window.location.reload()">Recommencer une Nouvelle Partie</button>
+    `;
+}
+function closeModal() {
+    $('#action-modal').classList.add('hidden');
+    if(gameTimerInterval === null) {
+        gameTimerInterval = setInterval(updateTimer, 1000);
+    }
+}
+</script>
+
+</body>
+</html>
